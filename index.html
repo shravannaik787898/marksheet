@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ledger — Marksheet Generator</title>
+<style>
+  :root{--blazer:#0F2438;--brass:#B98D3E;--paper:#FBF8F2;--line:#E4DCC9;--ink:#1C2430;--pass:#2E6B4F;--fail:#A73B2C}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--blazer);color:var(--ink);font-family:sans-serif;min-height:100vh}
+  .wrap{max-width:760px;margin:0 auto;padding:40px 20px 70px}
+  h1{color:var(--paper);text-align:center;font-size:32px}
+  .sub{color:#9FB1C4;text-align:center;margin-bottom:30px}
+  .card{background:var(--paper);border-radius:14px;padding:28px;box-shadow:0 20px 40px -20px rgba(0,0,0,.5)}
+  .row{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px}
+  .field label{display:block;font-size:11px;text-transform:uppercase;color:#666;margin-bottom:4px}
+  .field input{width:100%;padding:10px;border:1.5px solid var(--line);border-radius:6px;font-size:14px}
+  .field.invalid input{border-color:var(--fail)}
+  .field .err{display:none;color:var(--fail);font-size:12px;margin-top:4px}
+  .field.invalid .err{display:block}
+  h3{font-size:12px;text-transform:uppercase;color:var(--brass);border-bottom:1px solid var(--line);padding-bottom:6px;margin:20px 0 12px}
+  #subs{display:grid;grid-template-columns:1.4fr .7fr;gap:10px 12px}
+  .btn{display:block;margin:24px auto 0;background:var(--blazer);color:#fff;border:0;border-radius:999px;padding:12px 30px;font-size:15px;cursor:pointer}
+  #result{display:none;margin-top:24px}
+  #result.on{display:block}
+  .rcard{background:var(--paper);border-radius:14px;padding:28px;box-shadow:0 20px 40px -20px rgba(0,0,0,.5)}
+  .rhead{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;border-bottom:1.5px solid var(--line);padding-bottom:16px;margin-bottom:18px}
+  .verdict{font-size:12px;font-weight:700;text-transform:uppercase;padding:6px 16px;border-radius:999px}
+  .verdict.pass{background:#2E6B4F22;color:var(--pass)}
+  .verdict.fail{background:#A73B2C22;color:var(--fail)}
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  th{text-align:left;font-size:11px;text-transform:uppercase;color:#666;padding:0 8px 8px;border-bottom:1.5px solid var(--line)}
+  td{padding:10px 8px;border-bottom:1px dotted var(--line)}
+  .num{text-align:right}
+  .p{color:var(--pass);font-weight:600}
+  .f{color:var(--fail);font-weight:600}
+  .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:12px;margin-top:20px}
+  .tile{background:var(--blazer);color:#fff;border-radius:8px;padding:14px}
+  .tile span{display:block;font-size:10px;text-transform:uppercase;color:var(--brass);margin-bottom:4px}
+  .tile b{font-size:20px}
+  @media(max-width:520px){.row,#subs{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Marksheet Generator</h1>
+  <p class="sub">Enter student details and 5 subject marks to generate the result.</p>
+
+  <div class="card">
+    <form id="f" novalidate>
+      <div class="row">
+        <div class="field" id="fn"><label>Student Name</label><input id="name"><p class="err">Enter the name.</p></div>
+        <div class="field" id="fr"><label>Roll No.</label><input id="roll"><p class="err">Enter a roll number.</p></div>
+      </div>
+      <h3>Subjects &amp; Marks (out of 100)</h3>
+      <div id="subs"></div>
+      <button class="btn" type="submit">Generate Marksheet</button>
+    </form>
+  </div>
+
+  <div id="result"><div class="rcard" id="rc"></div></div>
+</div>
+
+<script>
+const SUBS=['English','Mathematics','Science','Social Studies','Computer Science'], PASS=40, MAX=100;
+const subs=document.getElementById('subs'), f=document.getElementById('f'),
+      nameEl=document.getElementById('name'), rollEl=document.getElementById('roll'),
+      result=document.getElementById('result'), rc=document.getElementById('rc');
+
+SUBS.forEach((s,i)=>{
+  subs.innerHTML+=`
+  <div class="field" id="fs${i}"><label>Subject ${i+1}</label><input id="sn${i}" value="${s}"><p class="err">Enter a subject name.</p></div>
+  <div class="field" id="fm${i}"><label>Marks</label><input id="sm${i}" type="number" min="0" max="${MAX}" placeholder="0-100"><p class="err">Enter 0-${MAX}.</p></div>`;
+});
+
+const esc=s=>{const d=document.createElement('div');d.textContent=s??'';return d.innerHTML};
+const inv=(el,b)=>el.classList.toggle('invalid',b);
+const grade=p=>p>=90?'A+':p>=80?'A':p>=70?'B':p>=60?'C':p>=50?'D':p>=40?'E':'F';
+
+function validate(){
+  let ok=true;
+  if(!nameEl.value.trim()){inv(document.getElementById('fn'),1);ok=false}else inv(document.getElementById('fn'),0);
+  if(!rollEl.value.trim()){inv(document.getElementById('fr'),1);ok=false}else inv(document.getElementById('fr'),0);
+  const data=[];
+  SUBS.forEach((_,i)=>{
+    const fs=document.getElementById(`fs${i}`), fm=document.getElementById(`fm${i}`),
+          nm=document.getElementById(`sn${i}`).value.trim(), mv=parseFloat(document.getElementById(`sm${i}`).value);
+    let rowOk=true;
+    if(!nm){inv(fs,1);rowOk=false}else inv(fs,0);
+    if(isNaN(mv)||mv<0||mv>MAX){inv(fm,1);rowOk=false}else inv(fm,0);
+    if(rowOk)data.push({name:nm,marks:mv}); else ok=false;
+  });
+  return ok?data:null;
+}
+
+function render(data){
+  const total=data.reduce((s,x)=>s+x.marks,0), max=data.length*MAX, pct=total/max*100;
+  const failed=data.some(x=>x.marks<PASS), pass=!failed&&pct>=PASS;
+  rc.innerHTML=`
+    <div class="rhead">
+      <div><h2 style="margin:0 0 2px">${esc(nameEl.value.trim())}</h2><small>Roll No. ${esc(rollEl.value.trim())}</small></div>
+      <span class="verdict ${pass?'pass':'fail'}">${pass?'Pass':'Fail'}</span>
+    </div>
+    <table><thead><tr><th>Subject</th><th class="num">Marks</th><th class="num">Out of</th><th class="num">Status</th></tr></thead>
+    <tbody>${data.map(x=>`<tr><td>${esc(x.name)}</td><td class="num">${x.marks}</td><td class="num">${MAX}</td><td class="num ${x.marks>=PASS?'p':'f'}">${x.marks>=PASS?'Pass':'Fail'}</td></tr>`).join('')}</tbody></table>
+    <div class="tiles">
+      <div class="tile"><span>Total</span><b>${total}/${max}</b></div>
+      <div class="tile"><span>Percentage</span><b>${pct.toFixed(2)}%</b></div>
+      <div class="tile"><span>Grade</span><b>${grade(pct)}</b></div>
+      <div class="tile"><span>Result</span><b>${pass?'Pass':'Fail'}</b></div>
+    </div>`;
+  result.classList.add('on');
+  result.scrollIntoView({behavior:'smooth'});
+}
+
+f.addEventListener('submit',e=>{e.preventDefault();const d=validate();if(!d){result.classList.remove('on');return}render(d)});
+f.addEventListener('input',e=>{const fl=e.target.closest('.field');if(fl)inv(fl,0)});
+</script>
+</body>
+</html>
